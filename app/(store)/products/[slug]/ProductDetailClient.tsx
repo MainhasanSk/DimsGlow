@@ -34,6 +34,9 @@ import { FAQAccordion } from '../../faq/page';
 import { RadianceComparisonSlider } from '@/components/storefront/RadianceComparisonSlider';
 import { useCart } from '@/lib/cart/CartContext';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { db } from '@/lib/firebase/client';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { ReviewVideoPlayer } from '@/components/storefront/ReviewVideoPlayer';
 
 interface ProductDetailClientProps {
   slug: string;
@@ -78,12 +81,41 @@ export function ProductDetailClient({ slug }: ProductDetailClientProps) {
     // Fetch approved customer reviews
     async function loadReviews() {
       try {
-        const res = await fetch(`/api/reviews?slug=${slug}`);
-        const data = await res.json();
-        if (data.success && data.reviews && data.reviews.length > 0) {
-          setReviewsList(data.reviews);
-          setAverageScore(data.averageRating);
-          setTotalReviewsCount(data.totalReviews);
+        let loadedFromApi = false;
+        try {
+          const res = await fetch(`/api/reviews?slug=${slug}`);
+          const raw = await res.text();
+          if (raw.trim().startsWith('{')) {
+            const data = JSON.parse(raw);
+            if (data.success && data.reviews && data.reviews.length > 0) {
+              setReviewsList(data.reviews);
+              setAverageScore(data.averageRating);
+              setTotalReviewsCount(data.totalReviews);
+              loadedFromApi = true;
+            }
+          }
+        } catch {
+          // Fallback to Firestore client SDK
+        }
+
+        if (!loadedFromApi) {
+          const snap = await getDocs(
+            query(collection(db, 'reviews'), where('productSlug', '==', slug))
+          );
+          const approved: any[] = [];
+          snap.forEach((d) => {
+            const r = d.data();
+            if (r.status === 'approved') {
+              approved.push({ ...r, id: d.id });
+            }
+          });
+          approved.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          if (approved.length > 0) {
+            setReviewsList(approved);
+            const sum = approved.reduce((acc, r) => acc + (r.rating || 5), 0);
+            setAverageScore(Number((sum / approved.length).toFixed(1)));
+            setTotalReviewsCount(approved.length);
+          }
         }
       } catch (err) {
         console.error('Failed to load reviews:', err);
@@ -694,6 +726,11 @@ export function ProductDetailClient({ slug }: ProductDetailClientProps) {
                     </div>
                   </div>
                   <h5 className="text-xs font-bold text-[#19161A]">{rev.title}</h5>
+                  {rev.videoUrl && (
+                    <div className="max-w-md pt-1">
+                      <ReviewVideoPlayer url={rev.videoUrl} title={rev.title} />
+                    </div>
+                  )}
                   <p className="text-xs text-[#6D6670] leading-relaxed">{rev.comment}</p>
                 </div>
               ))}

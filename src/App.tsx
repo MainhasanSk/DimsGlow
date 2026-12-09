@@ -41,6 +41,16 @@ import AdminProductsPage from '@/app/(admin)/admin/products/page';
 import AdminInventoryPage from '@/app/(admin)/admin/inventory/page';
 import AdminContentPage from '@/app/(admin)/admin/content/page';
 import AdminReportsPage from '@/app/(admin)/admin/reports/page';
+import AdminReviewsPage from '@/app/(admin)/admin/reviews/page';
+import AdminSettingsPage from '@/app/(admin)/admin/settings/page';
+import AdminStockAlertsPage from '@/app/(admin)/admin/stock-alerts/page';
+import AdminInvoicesPage from '@/app/(admin)/admin/invoices/page';
+import AdminPurchasesPage from '@/app/(admin)/admin/purchases/page';
+import AdminExpensesPage from '@/app/(admin)/admin/expenses/page';
+import AdminCrmPage from '@/app/(admin)/admin/crm/page';
+import AdminAuditPage from '@/app/(admin)/admin/audit/page';
+import AdminCatalogPage from '@/app/(admin)/admin/catalog/page';
+import AdminStaffPage from '@/app/(admin)/admin/staff/page';
 
 function ProductRoute() {
   const { slug } = useParams<{ slug: string }>();
@@ -117,6 +127,86 @@ export default function App() {
         element={
           <AdminLayout>
             <AdminReportsPage />
+          </AdminLayout>
+        }
+      />
+      <Route
+        path="/admin/reviews"
+        element={
+          <AdminLayout>
+            <AdminReviewsPage />
+          </AdminLayout>
+        }
+      />
+      <Route
+        path="/admin/settings"
+        element={
+          <AdminLayout>
+            <AdminSettingsPage />
+          </AdminLayout>
+        }
+      />
+      <Route
+        path="/admin/stock-alerts"
+        element={
+          <AdminLayout>
+            <AdminStockAlertsPage />
+          </AdminLayout>
+        }
+      />
+      <Route
+        path="/admin/invoices"
+        element={
+          <AdminLayout>
+            <AdminInvoicesPage />
+          </AdminLayout>
+        }
+      />
+      <Route
+        path="/admin/purchases"
+        element={
+          <AdminLayout>
+            <AdminPurchasesPage />
+          </AdminLayout>
+        }
+      />
+      <Route
+        path="/admin/expenses"
+        element={
+          <AdminLayout>
+            <AdminExpensesPage />
+          </AdminLayout>
+        }
+      />
+      <Route
+        path="/admin/crm"
+        element={
+          <AdminLayout>
+            <AdminCrmPage />
+          </AdminLayout>
+        }
+      />
+      <Route
+        path="/admin/audit"
+        element={
+          <AdminLayout>
+            <AdminAuditPage />
+          </AdminLayout>
+        }
+      />
+      <Route
+        path="/admin/catalog"
+        element={
+          <AdminLayout>
+            <AdminCatalogPage />
+          </AdminLayout>
+        }
+      />
+      <Route
+        path="/admin/staff"
+        element={
+          <AdminLayout>
+            <AdminStaffPage />
           </AdminLayout>
         }
       />

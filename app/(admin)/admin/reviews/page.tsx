@@ -2,8 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { db } from '@/lib/firebase/client';
+import { collection, deleteDoc, doc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { CATALOG_PRODUCTS } from '@/lib/data/catalog';
+import { parseReviewVideoUrl } from '@/lib/reviews/videoEmbed';
+import { ReviewVideoPlayer } from '@/components/storefront/ReviewVideoPlayer';
 import {
   Star,
   CheckCircle2,
@@ -17,6 +23,9 @@ import {
   Trash2,
   EyeOff,
   Eye,
+  Plus,
+  Video,
+  X,
 } from 'lucide-react';
 import type { Review } from '@/lib/schemas/operations';
 
@@ -28,17 +37,50 @@ export default function AdminReviewsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  // Add Review Form State
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [selectedProductId, setSelectedProductId] = useState(CATALOG_PRODUCTS[0]?.id || 'prod_tinted_sunscreen_spf50');
+  const [customerName, setCustomerName] = useState('');
+  const [customerCity, setCustomerCity] = useState('');
+  const [rating, setRating] = useState(5);
+  const [reviewTitle, setReviewTitle] = useState('');
+  const [reviewComment, setReviewComment] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [verifiedPurchase, setVerifiedPurchase] = useState(true);
+  const [initialStatus, setInitialStatus] = useState<'approved' | 'pending'>('approved');
+
   const fetchReviews = async () => {
     if (!user) return;
     setIsLoading(true);
     try {
-      const token = await user.getIdToken();
-      const res = await fetch(`/api/admin/reviews?status=${statusFilter}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (data.success) {
-        setReviews(data.reviews || []);
+      let loaded = false;
+      try {
+        const token = await user.getIdToken();
+        const res = await fetch(`/api/admin/reviews?status=${statusFilter}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const raw = await res.text();
+        if (raw.trim().startsWith('{')) {
+          const data = JSON.parse(raw);
+          if (data.success) {
+            setReviews(data.reviews || []);
+            loaded = true;
+          }
+        }
+      } catch {
+        // Fallback to Firestore client SDK
+      }
+
+      if (!loaded) {
+        const snap = await getDocs(collection(db, 'reviews'));
+        const list: Review[] = [];
+        snap.forEach((d) => {
+          list.push({ ...(d.data() as Review), id: d.id });
+        });
+        list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        setReviews(
+          statusFilter === 'all' ? list : list.filter((r) => r.status === statusFilter)
+        );
       }
     } catch (err: any) {
       console.error('Error fetching reviews:', err);
@@ -51,6 +93,80 @@ export default function AdminReviewsPage() {
   useEffect(() => {
     fetchReviews();
   }, [user, statusFilter]);
+
+  const parsedVideoPreview = parseReviewVideoUrl(videoUrl);
+
+  const handleAddReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setFeedbackMessage(null);
+
+    if (!customerName.trim() || !reviewTitle.trim() || !reviewComment.trim()) {
+      setFeedbackMessage({ type: 'error', text: 'Please fill in customer name, review title, and comment.' });
+      return;
+    }
+
+    if (videoUrl.trim() && !parsedVideoPreview) {
+      setFeedbackMessage({
+        type: 'error',
+        text: 'Please enter a valid YouTube or Facebook video link (or leave the video field empty).',
+      });
+      return;
+    }
+
+    const product = CATALOG_PRODUCTS.find((p) => p.id === selectedProductId) || CATALOG_PRODUCTS[0];
+    const now = Date.now();
+    const reviewId = `rev_${now}_${Math.random().toString(36).substring(2, 7)}`;
+
+    const newReview: Review = {
+      id: reviewId,
+      productId: product?.id || 'prod_tinted_sunscreen_spf50',
+      productSlug: product?.slug || 'tinted-sunscreen-spf50',
+      productTitle: product?.name || 'DIMSGLOW Tinted Sunscreen SPF 50+ PA++++',
+      customerUid: user.uid,
+      customerName: customerName.trim(),
+      ...(customerCity.trim() ? { city: customerCity.trim() } : {}),
+      rating,
+      title: reviewTitle.trim(),
+      comment: reviewComment.trim(),
+      ...(parsedVideoPreview ? { videoUrl: parsedVideoPreview.originalUrl } : {}),
+      verifiedPurchase,
+      status: initialStatus,
+      helpfulVotes: 0,
+      moderatedByUid: user.uid,
+      moderatedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    setIsSubmitting(true);
+    try {
+      await setDoc(doc(db, 'reviews', reviewId), newReview);
+      setCustomerName('');
+      setCustomerCity('');
+      setRating(5);
+      setReviewTitle('');
+      setReviewComment('');
+      setVideoUrl('');
+      setVerifiedPurchase(true);
+      setInitialStatus('approved');
+      setShowAddForm(false);
+      setFeedbackMessage({
+        type: 'success',
+        text: `Review added (${initialStatus}) and published to the storefront.`,
+      });
+      if (statusFilter !== 'all' && statusFilter !== initialStatus) {
+        setStatusFilter(initialStatus);
+      } else {
+        await fetchReviews();
+      }
+    } catch (err: any) {
+      console.error('Error adding review:', err);
+      setFeedbackMessage({ type: 'error', text: err.message || 'Failed to add review.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const handleModerate = async (reviewId: string, action: 'approve' | 'reject' | 'hide' | 'delete') => {
     if (!user) return;
@@ -68,19 +184,47 @@ export default function AdminReviewsPage() {
     setFeedbackMessage(null);
 
     try {
-      const token = await user.getIdToken();
-      const method = action === 'delete' ? 'DELETE' : 'PATCH';
-      const res = await fetch(`/api/admin/reviews/${reviewId}`, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        ...(action !== 'delete' ? { body: JSON.stringify({ action, reason }) } : {}),
-      });
+      let handled = false;
+      try {
+        const token = await user.getIdToken();
+        const method = action === 'delete' ? 'DELETE' : 'PATCH';
+        const res = await fetch(`/api/admin/reviews/${reviewId}`, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          ...(action !== 'delete' ? { body: JSON.stringify({ action, reason }) } : {}),
+        });
+        const raw = await res.text();
+        if (raw.trim().startsWith('{')) {
+          const data = JSON.parse(raw);
+          if (!data.success) throw new Error(data.error);
+          handled = true;
+        }
+      } catch (apiErr: any) {
+        if (apiErr instanceof Error && apiErr.message && !apiErr.message.includes('Failed to fetch')) {
+          throw apiErr;
+        }
+      }
 
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error);
+      if (!handled) {
+        const reviewRef = doc(db, 'reviews', reviewId);
+        if (action === 'delete') {
+          await deleteDoc(reviewRef);
+        } else {
+          const statusMap = {
+            approve: 'approved',
+            reject: 'rejected',
+            hide: 'hidden',
+          } as const;
+          await updateDoc(reviewRef, {
+            status: statusMap[action],
+            ...(reason ? { rejectionReason: reason } : {}),
+            updatedAt: Date.now(),
+          });
+        }
+      }
 
       const labels: Record<string, string> = {
         approve: 'approved',
@@ -114,15 +258,202 @@ export default function AdminReviewsPage() {
           </p>
         </div>
 
-        <button
-          onClick={fetchReviews}
-          disabled={isLoading}
-          className="p-2 border border-black/10 rounded-md hover:bg-white text-[#5D4E60] transition-colors cursor-pointer self-start sm:self-auto"
-          title="Refresh"
-        >
-          <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => setShowAddForm((prev) => !prev)}
+            className="bg-[#B83B63] hover:bg-[#9B2C4F] text-white text-xs font-bold gap-1.5 cursor-pointer"
+          >
+            {showAddForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+            <span>{showAddForm ? 'Close Form' : 'Add Review'}</span>
+          </Button>
+
+          <button
+            onClick={fetchReviews}
+            disabled={isLoading}
+            className="p-2 border border-black/10 rounded-md hover:bg-white text-[#5D4E60] transition-colors cursor-pointer"
+            title="Refresh"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
       </div>
+
+      {/* Admin Add Review Form */}
+      {showAddForm && (
+        <form
+          onSubmit={handleAddReview}
+          className="bg-white p-5 sm:p-6 rounded-[10px] border border-[#B83B63]/30 shadow-sm space-y-4"
+        >
+          <div className="flex items-center justify-between border-b border-black/10 pb-3">
+            <div>
+              <h2 className="text-base font-bold text-[#1F161E]">Add Customer Review</h2>
+              <p className="text-[11px] text-[#5D4E60]">
+                Publish a verified review with an optional YouTube or Facebook video link.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#1F161E] mb-1">Product *</label>
+              <select
+                value={selectedProductId}
+                onChange={(e) => setSelectedProductId(e.target.value)}
+                className="w-full h-9 px-3 text-xs rounded-md border border-black/15 bg-white text-[#1F161E] focus:outline-none focus:border-[#B83B63]"
+              >
+                {CATALOG_PRODUCTS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1F161E] mb-1">Rating *</label>
+              <div className="flex items-center gap-1.5 h-9">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setRating(star)}
+                    className="p-1 cursor-pointer"
+                    aria-label={`Rate ${star} stars`}
+                  >
+                    <Star
+                      className={`w-5 h-5 transition-colors ${
+                        star <= rating ? 'fill-[#D4AF37] text-[#D4AF37]' : 'text-black/20'
+                      }`}
+                    />
+                  </button>
+                ))}
+                <span className="text-xs font-bold text-[#1F161E] ml-2">{rating}.0 / 5.0</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1F161E] mb-1">Customer Name *</label>
+              <Input
+                type="text"
+                placeholder="e.g. Priyanka Sharma"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                required
+                className="text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1F161E] mb-1">City (Optional)</label>
+              <Input
+                type="text"
+                placeholder="e.g. Guwahati"
+                value={customerCity}
+                onChange={(e) => setCustomerCity(e.target.value)}
+                className="text-xs"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#1F161E] mb-1">Review Title *</label>
+            <Input
+              type="text"
+              placeholder="e.g. Zero white cast and glowing finish all day!"
+              value={reviewTitle}
+              onChange={(e) => setReviewTitle(e.target.value)}
+              required
+              className="text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[#1F161E] mb-1">Review Comment *</label>
+            <textarea
+              rows={3}
+              placeholder="Write the customer review details..."
+              value={reviewComment}
+              onChange={(e) => setReviewComment(e.target.value)}
+              required
+              className="w-full p-3 text-xs rounded-md border border-black/15 bg-white text-[#1F161E] focus:outline-none focus:border-[#B83B63] resize-none"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-xs font-semibold text-[#1F161E] flex items-center gap-1.5">
+              <Video className="w-3.5 h-3.5 text-[#B83B63]" />
+              <span>Video Link (Optional — YouTube or Facebook)</span>
+            </label>
+            <Input
+              type="url"
+              placeholder="https://www.youtube.com/watch?v=... or https://www.facebook.com/watch/?v=..."
+              value={videoUrl}
+              onChange={(e) => setVideoUrl(e.target.value)}
+              className="text-xs"
+            />
+            {videoUrl.trim() && !parsedVideoPreview && (
+              <p className="text-[11px] text-[#EF4444]">
+                Enter a valid YouTube (youtube.com / youtu.be / shorts) or Facebook (facebook.com / fb.watch) video URL.
+              </p>
+            )}
+            {parsedVideoPreview && (
+              <div className="max-w-sm pt-1">
+                <ReviewVideoPlayer url={parsedVideoPreview.originalUrl} title="Review Video Preview" />
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-black/10">
+            <div className="flex flex-wrap items-center gap-5 text-xs">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={verifiedPurchase}
+                  onChange={(e) => setVerifiedPurchase(e.target.checked)}
+                  className="w-4 h-4 accent-[#B83B63]"
+                />
+                <span className="font-semibold text-[#1F161E]">Verified Buyer Badge</span>
+              </label>
+
+              <label className="flex items-center gap-2">
+                <span className="font-semibold text-[#1F161E]">Status:</span>
+                <select
+                  value={initialStatus}
+                  onChange={(e) => setInitialStatus(e.target.value as 'approved' | 'pending')}
+                  className="h-8 px-2.5 text-xs rounded-md border border-black/15 bg-white text-[#1F161E]"
+                >
+                  <option value="approved">Approved (Live Immediately)</option>
+                  <option value="pending">Pending Moderation</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowAddForm(false)}
+                className="text-xs cursor-pointer"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                disabled={isSubmitting}
+                className="bg-[#B83B63] hover:bg-[#9B2C4F] text-white text-xs font-bold cursor-pointer"
+              >
+                {isSubmitting ? 'Saving...' : 'Save & Publish Review'}
+              </Button>
+            </div>
+          </div>
+        </form>
+      )}
 
       {/* Feedback banner */}
       {feedbackMessage && (
@@ -233,8 +564,14 @@ export default function AdminReviewsPage() {
               <div className="space-y-1.5 text-xs">
                 <h4 className="font-bold text-[#1F161E] text-sm">&ldquo;{rev.title}&rdquo;</h4>
                 <p className="text-[#5D4E60] leading-relaxed">{rev.comment}</p>
+                {rev.videoUrl && (
+                  <div className="pt-2 max-w-md">
+                    <ReviewVideoPlayer url={rev.videoUrl} title={rev.title} />
+                  </div>
+                )}
                 <p className="text-[11px] text-black/50 pt-1">
                   Submitted by: <strong className="text-[#1F161E]">{rev.customerName}</strong>
+                  {rev.city ? ` • ${rev.city}` : ''}
                 </p>
                 {rev.moderationReason && (
                   <p className="text-[11px] text-[#EF4444] bg-[#FDF0ED] p-2 rounded-sm mt-2">

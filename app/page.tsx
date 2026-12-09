@@ -6,6 +6,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { StorefrontShell } from '@/components/storefront/StorefrontShell';
 import { useCart } from '@/lib/cart/CartContext';
+import { db } from '@/lib/firebase/client';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import type { Review } from '@/lib/schemas/operations';
+import { ReviewVideoPlayer } from '@/components/storefront/ReviewVideoPlayer';
 import {
   Sparkles,
   ShieldCheck,
@@ -178,8 +182,70 @@ export default function HomePage() {
   const [isSlidePaused, setIsSlidePaused] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [isAdding, setIsAdding] = useState(false);
+  const [liveReviews, setLiveReviews] = useState<
+    Array<{
+      id: string;
+      name: string;
+      city: string;
+      rating: number;
+      title: string;
+      comment: string;
+      date: string;
+      videoUrl?: string;
+    }>
+  >([]);
   const productVideoRef = useRef<HTMLVideoElement | null>(null);
   const isActiveProductVideo = PRODUCT_IMAGES[activeImageIndex]?.type === 'video';
+
+  useEffect(() => {
+    try {
+      const q = query(collection(db, 'reviews'), where('status', '==', 'approved'));
+      const unsub = onSnapshot(
+        q,
+        (snapshot) => {
+          const fetched: Array<{
+            id: string;
+            name: string;
+            city: string;
+            rating: number;
+            title: string;
+            comment: string;
+            date: string;
+            videoUrl?: string;
+            createdAt: number;
+          }> = [];
+          snapshot.forEach((d) => {
+            const r = d.data() as Review;
+            fetched.push({
+              id: d.id,
+              name: r.customerName,
+              city: r.city || 'Verified Customer',
+              rating: r.rating || 5,
+              title: r.title,
+              comment: r.comment,
+              videoUrl: r.videoUrl,
+              createdAt: r.createdAt || 0,
+              date: r.createdAt
+                ? new Date(r.createdAt).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })
+                : 'Recently',
+            });
+          });
+          fetched.sort((a, b) => b.createdAt - a.createdAt);
+          setLiveReviews(fetched);
+        },
+        (err) => {
+          console.warn('Reviews listener warning:', err);
+        }
+      );
+      return () => unsub();
+    } catch {
+      return undefined;
+    }
+  }, []);
 
   // Auto-slide hero banner timer (every 5 seconds, pauses on hover)
   useEffect(() => {
@@ -955,7 +1021,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {REVIEWS.map((review) => (
+            {[...liveReviews, ...REVIEWS].map((review) => (
               <div
                 key={review.id}
                 className="p-5 rounded-2xl bg-[#FFF9FA] border border-[#F0EBF0] flex flex-col justify-between space-y-3"
@@ -973,6 +1039,14 @@ export default function HomePage() {
                   <h3 className="text-xs font-bold text-[#19161A] leading-snug">
                     {review.title}
                   </h3>
+
+                  {'videoUrl' in review && review.videoUrl && (
+                    <ReviewVideoPlayer
+                      url={review.videoUrl}
+                      title={review.title}
+                      className="pt-1"
+                    />
+                  )}
 
                   <p className="text-[11px] text-[#6D6670] leading-relaxed">
                     “{review.comment}”
