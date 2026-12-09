@@ -40,17 +40,17 @@ interface HeroSlide {
 
 const HERO_SLIDES: HeroSlide[] = [
   {
-    src: '/product/hero-section-img1.jpg',
+    src: '/product/hero-section-img1.webp',
     alt: 'DIMSGLOW Sun Protection for a Brighter You - Tinted Sunscreen SPF 50+ PA++++',
     buttonText: 'ORDER NOW',
   },
   {
-    src: '/product/hero-section-img2.jpg',
+    src: '/product/hero-section-img2.webp',
     alt: 'DIMSGLOW Tinted Sunscreen SPF 50+ PA++++ - Advanced UV Protection & Natural Glow',
     buttonText: 'SHOP NOW',
   },
   {
-    src: '/product/hero-section-img3.jpg',
+    src: '/product/hero-section-img3.webp',
     alt: 'DIMSGLOW Tinted Sunscreen Limited Offer - Offer Price ₹999 (MRP ₹1299)',
     buttonText: 'BUY NOW',
   },
@@ -258,28 +258,28 @@ export default function HomePage() {
     <StorefrontShell>
       {/* 1. FULL-WIDTH PANORAMIC HERO SLIDING BANNER */}
       <section
-        className="relative w-full bg-[#FFF0F4] overflow-hidden border-b border-[#F0EBF0]"
+        className="relative w-full bg-[#EDEDEF] overflow-hidden border-b border-[#F0EBF0]"
         onMouseEnter={() => setIsHeroSlidePaused(true)}
         onMouseLeave={() => setIsHeroSlidePaused(false)}
       >
         <div
-          className="relative w-full aspect-[1024/381] max-h-[640px] select-none group shadow-inner overflow-hidden"
-          style={{ aspectRatio: '1024 / 381' }}
+          className="relative w-full aspect-[2688/1018] select-none group shadow-inner overflow-hidden"
+          style={{ aspectRatio: '2688 / 1018' }}
         >
           {/* Sliding Track */}
           <div
             className="flex h-full w-full transition-transform duration-700 ease-in-out"
             style={{ transform: `translateX(-${currentHeroSlide * 100}%)` }}
           >
-            {HERO_SLIDES.map((slide, idx) => (
+            {HERO_SLIDES.map((slide) => (
               <div key={slide.src} className="relative min-w-full h-full">
                 <Link href="#shop" className="block relative w-full h-full cursor-pointer">
                   <Image
                     src={slide.src}
                     alt={slide.alt}
                     fill
-                    priority={idx === 0}
-                    className="object-cover w-full h-full"
+                    priority
+                    className="object-cover object-center w-full h-full"
                     sizes="100vw"
                   />
                 </Link>

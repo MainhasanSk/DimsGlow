@@ -5,7 +5,7 @@ export const InvoiceSellerSnapshotSchema = z.object({
   legalName: z.string().default('DIMSGLOW COSMETICS PRIVATE LIMITED'),
   gstin: z.string().optional(),
   pan: z.string().optional(),
-  address: z.string().default('Guwahati, Assam, India - 781001'),
+  address: z.string().default('C/O Ganesh Bora Bhabananda, Boro Path Ahomgan, Garchuk, Kamrup, GMC, Assam – 781035'),
   state: z.string().default('Assam'),
   stateCode: z.string().default('18'),
   contactPhone: z.string().default('+913614556830'),

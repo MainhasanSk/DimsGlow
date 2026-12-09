@@ -691,7 +691,7 @@ export async function generateInvoicePdf(invoice: Invoice): Promise<Uint8Array> 
   );
 
   page.drawText(
-    'DIMSGLOW COSMETICS PRIVATE LIMITED | Registered Office: Guwahati, Assam, India | www.dimsglow.com',
+    'DIMSGLOW COSMETICS PRIVATE LIMITED | Registered Office: C/O Ganesh Bora Bhabananda, Boro Path Ahomgan, Garchuk, Kamrup, GMC, Assam - 781035 | www.dimsglow.com',
     {
       x: 40,
       y: footerY - 6,

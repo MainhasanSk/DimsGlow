@@ -15,6 +15,7 @@ import {
 } from 'firebase/auth';
 import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
 import type { SavedAddress } from '@/app/(customer)/account/addresses/page';
+import { placeOrderDirectClient } from '@/lib/checkout/clientOrder';
 import { formatPricePaise } from '@/lib/utils';
 import {
   ShieldCheck,
@@ -299,13 +300,65 @@ export default function CheckoutPage() {
       const idToken = await user.getIdToken();
       const idempotencyKey = crypto.randomUUID();
 
-      const res = await fetch('/api/checkout/place-order', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
-        body: JSON.stringify({
+      let orderResult: { order: { id: string; orderNumber: string }; adminWhatsappUrl?: string } | null = null;
+
+      try {
+        const res = await fetch('/api/checkout/place-order', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            shippingAddress: {
+              fullName: chosenAddress.fullName,
+              phone: chosenAddress.phoneNumber,
+              addressLine1: chosenAddress.addressLine1,
+              addressLine2: chosenAddress.addressLine2,
+              city: chosenAddress.city,
+              state: chosenAddress.state,
+              postalCode: chosenAddress.postalCode,
+              country: 'India',
+            },
+            items: items.map((i) => ({
+              productId: i.productId,
+              variantId: i.variantId,
+              quantity: i.quantity,
+            })),
+            paymentMethod,
+            includeGiftWrap,
+            orderNote: orderNote.trim() || undefined,
+            idempotencyKey,
+          }),
+        });
+
+        const rawBody = await res.text();
+        let parsed: any = null;
+        if (rawBody.trim().startsWith('{')) {
+          try {
+            parsed = JSON.parse(rawBody);
+          } catch {
+            parsed = null;
+          }
+        }
+
+        if (parsed && typeof parsed.success === 'boolean') {
+          if (!parsed.success) {
+            throw new Error(parsed.error || 'Failed to place order');
+          }
+          orderResult = parsed;
+        }
+      } catch (apiErr: any) {
+        // Re-throw explicit API validation/business errors; fall back only when API route is unavailable
+        if (apiErr instanceof Error && apiErr.message && !apiErr.message.includes('Failed to fetch')) {
+          throw apiErr;
+        }
+      }
+
+      if (!orderResult) {
+        orderResult = await placeOrderDirectClient({
+          customerUid: user.uid,
+          customerEmail: user.email || 'customer@dimsglow.com',
           shippingAddress: {
             fullName: chosenAddress.fullName,
             phone: chosenAddress.phoneNumber,
@@ -316,32 +369,23 @@ export default function CheckoutPage() {
             postalCode: chosenAddress.postalCode,
             country: 'India',
           },
-          items: items.map((i) => ({
-            productId: i.productId,
-            variantId: i.variantId,
-            quantity: i.quantity,
-          })),
+          items,
           paymentMethod,
           includeGiftWrap,
           orderNote: orderNote.trim() || undefined,
           idempotencyKey,
-        }),
-      });
-
-      const data = await res.json();
-      if (!data.success) {
-        throw new Error(data.error || 'Failed to place order');
+        });
       }
 
       await clearCart();
 
       const successParams = new URLSearchParams({
-        orderId: data.order.id,
-        orderNumber: data.order.orderNumber,
+        orderId: orderResult.order.id,
+        orderNumber: orderResult.order.orderNumber,
       });
 
-      if (data.adminWhatsappUrl) {
-        successParams.set('whatsappUrl', data.adminWhatsappUrl);
+      if (orderResult.adminWhatsappUrl) {
+        successParams.set('whatsappUrl', orderResult.adminWhatsappUrl);
       }
 
       router.push(`/checkout/success?${successParams.toString()}`);

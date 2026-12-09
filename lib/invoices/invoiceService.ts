@@ -70,7 +70,7 @@ export async function generateOrderInvoiceSnapshot(
     issueDate: timestamp,
     seller: {
       legalName: 'DIMSGLOW COSMETICS PRIVATE LIMITED',
-      address: 'G.S. Road, Christian Basti, Guwahati, Assam, India - 781005',
+      address: 'C/O Ganesh Bora Bhabananda, Boro Path Ahomgan, Garchuk, Kamrup, GMC, Assam – 781035',
       state: 'Assam',
       stateCode: '18',
       contactPhone: '+913614556830',

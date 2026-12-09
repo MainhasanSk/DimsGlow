@@ -30,9 +30,6 @@ export const Image: React.FC<ImageProps> = ({
         width: '100%',
         inset: 0,
         objectFit: 'cover',
-        imageRendering: '-webkit-optimize-contrast',
-        transform: 'translateZ(0)',
-        backfaceVisibility: 'hidden',
       }
     : {};
 
@@ -43,6 +40,7 @@ export const Image: React.FC<ImageProps> = ({
       width={width}
       height={height}
       loading={priority ? 'eager' : 'lazy'}
+      decoding={priority ? 'sync' : 'async'}
       sizes={sizes}
       style={{ ...fillStyle, ...style }}
       className={className}
