@@ -4,6 +4,20 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  async redirects() {
+    return [
+      {
+        source: '/shop',
+        destination: '/products/tinted-sunscreen-spf50',
+        permanent: false,
+      },
+      {
+        source: '/products',
+        destination: '/products/tinted-sunscreen-spf50',
+        permanent: false,
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {

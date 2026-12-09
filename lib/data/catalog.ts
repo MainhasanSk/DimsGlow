@@ -131,21 +131,15 @@ export const CATALOG_PRODUCTS: Product[] = [
         "isPrimary": true
       },
       {
-        "publicId": "dimsglow/products/sunscreen_magazine_model",
-        "secureUrl": "/product/sunscreen-magazine-model.jpg",
-        "altText": "DIMSGLOW Sunscreen Featured on Beauty Today Magazine",
-        "isPrimary": false
-      },
-      {
         "publicId": "dimsglow/products/sunscreen_before_after",
         "secureUrl": "/product/sunscreen-before-after.jpg",
         "altText": "DIMSGLOW Sunscreen Before and After Results",
         "isPrimary": false
       },
       {
-        "publicId": "dimsglow/products/sunscreen_split_glow",
-        "secureUrl": "/product/sunscreen-split-glow.jpg",
-        "altText": "DIMSGLOW Sunscreen Fades Tan and Pigmentation",
+        "publicId": "dimsglow/products/sunscreen_magazine_model",
+        "secureUrl": "/product/sunscreen-magazine-model.jpg",
+        "altText": "DIMSGLOW Tinted Sunscreen - Your Daily Glow Essential",
         "isPrimary": false
       }
     ],

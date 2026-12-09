@@ -20,7 +20,6 @@ import {
   ShieldCheck,
   Truck,
   MapPin,
-  CreditCard,
   ChevronRight,
   Plus,
   CheckCircle2,
@@ -73,8 +72,8 @@ export default function CheckoutPage() {
   const [postalCode, setPostalCode] = useState('');
   const [addressError, setAddressError] = useState<string | null>(null);
 
-  // Checkout Addons & Submission
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'upi_doorstep' | 'online_upi'>('cod');
+  // Checkout Addons & Submission (COD only for now)
+  const paymentMethod = 'cod' as const;
   const [includeGiftWrap, setIncludeGiftWrap] = useState(false);
   const [orderNote, setOrderNote] = useState('');
   const [placingOrder, setPlacingOrder] = useState(false);
@@ -829,19 +828,14 @@ export default function CheckoutPage() {
               <div className="space-y-3">
                 {/* Option 1: Cash on Delivery */}
                 <label
-                  onClick={() => setPaymentMethod('cod')}
-                  className={`p-4 rounded-[10px] border flex items-start gap-3 cursor-pointer transition-all ${
-                    paymentMethod === 'cod'
-                      ? 'border-[#B83B63] bg-[#FAF4F7] ring-1 ring-[#B83B63]'
-                      : 'border-[#E8E2E7] bg-white hover:border-[#B83B63]/40'
-                  }`}
+                  className="p-4 rounded-[10px] border flex items-start gap-3 cursor-pointer transition-all border-[#B83B63] bg-[#FAF4F7] ring-1 ring-[#B83B63]"
                 >
                   <input
                     type="radio"
                     name="paymentMethod"
                     value="cod"
                     checked={paymentMethod === 'cod'}
-                    onChange={() => setPaymentMethod('cod')}
+                    readOnly
                     className="mt-1 w-4 h-4 text-[#B83B63] focus:ring-[#B83B63] cursor-pointer"
                   />
                   <div className="flex-1 min-w-0 text-xs">
@@ -855,70 +849,6 @@ export default function CheckoutPage() {
                     </div>
                     <p className="text-[#6D6670] mt-1 leading-relaxed">
                       Pay with cash directly to the courier executive upon parcel handover.
-                    </p>
-                  </div>
-                </label>
-
-                {/* Option 2: UPI / QR at Doorstep */}
-                <label
-                  onClick={() => setPaymentMethod('upi_doorstep')}
-                  className={`p-4 rounded-[10px] border flex items-start gap-3 cursor-pointer transition-all ${
-                    paymentMethod === 'upi_doorstep'
-                      ? 'border-[#B83B63] bg-[#FAF4F7] ring-1 ring-[#B83B63]'
-                      : 'border-[#E8E2E7] bg-white hover:border-[#B83B63]/40'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="upi_doorstep"
-                    checked={paymentMethod === 'upi_doorstep'}
-                    onChange={() => setPaymentMethod('upi_doorstep')}
-                    className="mt-1 w-4 h-4 text-[#B83B63] focus:ring-[#B83B63] cursor-pointer"
-                  />
-                  <div className="flex-1 min-w-0 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-[#19161A] flex items-center gap-1.5">
-                        <CreditCard className="w-4 h-4 text-[#B83B63]" /> UPI / QR at Doorstep
-                      </span>
-                      <span className="text-[10px] font-extrabold uppercase text-[#B83B63] bg-[#FBEAF0] px-2 py-0.5 rounded">
-                        Most Popular
-                      </span>
-                    </div>
-                    <p className="text-[#6D6670] mt-1 leading-relaxed">
-                      Scan delivery partner QR code using Google Pay, PhonePe, or Paytm when package arrives.
-                    </p>
-                  </div>
-                </label>
-
-                {/* Option 3: Instant Online UPI / Cards */}
-                <label
-                  onClick={() => setPaymentMethod('online_upi')}
-                  className={`p-4 rounded-[10px] border flex items-start gap-3 cursor-pointer transition-all ${
-                    paymentMethod === 'online_upi'
-                      ? 'border-[#B83B63] bg-[#FAF4F7] ring-1 ring-[#B83B63]'
-                      : 'border-[#E8E2E7] bg-white hover:border-[#B83B63]/40'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="online_upi"
-                    checked={paymentMethod === 'online_upi'}
-                    onChange={() => setPaymentMethod('online_upi')}
-                    className="mt-1 w-4 h-4 text-[#B83B63] focus:ring-[#B83B63] cursor-pointer"
-                  />
-                  <div className="flex-1 min-w-0 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-[#19161A] flex items-center gap-1.5">
-                        <ShieldCheck className="w-4 h-4 text-[#B83B63]" /> Instant Online Payment (UPI / Cards)
-                      </span>
-                      <span className="text-[10px] font-extrabold uppercase text-[#0369A1] bg-[#E0F2FE] px-2 py-0.5 rounded">
-                        Priority Dispatch
-                      </span>
-                    </div>
-                    <p className="text-[#6D6670] mt-1 leading-relaxed">
-                      Fastest priority dispatch with verified instant order allocation and confirmation.
                     </p>
                   </div>
                 </label>

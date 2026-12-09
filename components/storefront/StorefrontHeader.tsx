@@ -74,6 +74,12 @@ export function StorefrontHeader() {
             <nav className="hidden lg:flex items-center gap-8 text-[13px] font-bold tracking-wider text-[#19161A]">
               <Link
                 href="/products/tinted-sunscreen-spf50"
+                className="hover:text-[#B83B63] transition-colors"
+              >
+                SHOP
+              </Link>
+              <Link
+                href="/products/tinted-sunscreen-spf50"
                 className="hover:text-[#B83B63] transition-colors flex items-center gap-1.5"
               >
                 <span>THE SUNSCREEN</span>
@@ -297,6 +303,16 @@ export function StorefrontHeader() {
               </Link>
 
               <nav className="space-y-3 pt-2">
+                <Link
+                  href="/products/tinted-sunscreen-spf50"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="flex items-center justify-between py-2 text-sm font-bold text-[#19161A] hover:text-[#B83B63] border-b border-[#F0EBF0]"
+                >
+                  <span>Shop</span>
+                  <span className="text-[10px] bg-[#B83B63] text-white px-2 py-0.5 rounded-full">
+                    FEATURED
+                  </span>
+                </Link>
                 <Link
                   href="/products/tinted-sunscreen-spf50"
                   onClick={() => setIsMobileMenuOpen(false)}

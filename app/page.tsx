@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -26,6 +26,7 @@ import {
   Layers,
   HelpCircle,
   Percent,
+  Play,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -39,43 +40,55 @@ interface HeroSlide {
 
 const HERO_SLIDES: HeroSlide[] = [
   {
-    src: '/product/hero-section-img1.png',
-    alt: 'DIMSGLOW Sun Protection for a Brighter You - Tinted Sunscreen SPF 50+',
+    src: '/product/hero-section-img1.jpg',
+    alt: 'DIMSGLOW Sun Protection for a Brighter You - Tinted Sunscreen SPF 50+ PA++++',
     buttonText: 'ORDER NOW',
   },
   {
-    src: '/product/hero-section-img2.png',
-    alt: 'DIMSGLOW Tinted Sunscreen SPF 50+ - Your Daily Glow Essential',
+    src: '/product/hero-section-img2.jpg',
+    alt: 'DIMSGLOW Tinted Sunscreen SPF 50+ PA++++ - Advanced UV Protection & Natural Glow',
     buttonText: 'SHOP NOW',
+  },
+  {
+    src: '/product/hero-section-img3.jpg',
+    alt: 'DIMSGLOW Tinted Sunscreen Limited Offer - Offer Price ₹999 (MRP ₹1299)',
+    buttonText: 'BUY NOW',
   },
 ];
 
 interface ProductImage {
+  type?: 'image' | 'video';
   src: string;
   alt: string;
   title: string;
+  poster?: string;
 }
 
 const PRODUCT_IMAGES: ProductImage[] = [
   {
+    type: 'video',
+    src: '/product/Product_Video.mp4',
+    alt: 'DIMSGLOW Tinted Sunscreen SPF 50+ Product Video',
+    title: 'Product Video',
+    poster: '/product/sunscreen-bottle-offer.jpg',
+  },
+  {
+    type: 'image',
     src: '/product/sunscreen-bottle-offer.jpg',
     alt: 'DIMSGLOW Tinted Sunscreen SPF 50+ Bottle Offer',
     title: 'Flagship Sunscreen Bottle',
   },
   {
-    src: '/product/sunscreen-magazine-model.jpg',
-    alt: 'DIMSGLOW Sunscreen Featured on Beauty Today Magazine',
-    title: 'As Featured in Beauty Today',
-  },
-  {
+    type: 'image',
     src: '/product/sunscreen-before-after.jpg',
-    alt: 'DIMSGLOW Sunscreen Before & After Results',
+    alt: 'DIMSGLOW Sunscreen Before & After - Fades Tan & Pigmentation',
     title: 'Before & After Results',
   },
   {
-    src: '/product/sunscreen-split-glow.jpg',
-    alt: 'Fades Tan & Pigmentation - DIMSGLOW',
-    title: 'Fades Tan & Pigmentation',
+    type: 'image',
+    src: '/product/sunscreen-magazine-model.jpg',
+    alt: 'DIMSGLOW Tinted Sunscreen - Your Daily Glow Essential',
+    title: 'Your Daily Glow Essential',
   },
 ];
 
@@ -165,6 +178,8 @@ export default function HomePage() {
   const [isSlidePaused, setIsSlidePaused] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [isAdding, setIsAdding] = useState(false);
+  const productVideoRef = useRef<HTMLVideoElement | null>(null);
+  const isActiveProductVideo = PRODUCT_IMAGES[activeImageIndex]?.type === 'video';
 
   // Auto-slide hero banner timer (every 5 seconds, pauses on hover)
   useEffect(() => {
@@ -183,14 +198,25 @@ export default function HomePage() {
     setCurrentHeroSlide((prev) => (prev + 1) % HERO_SLIDES.length);
   };
 
-  // Auto-slide product image timer (every 4 seconds, pauses on hover)
+  // Auto-slide product image timer (every 4 seconds, pauses on hover or while watching video)
   useEffect(() => {
-    if (isSlidePaused) return;
+    if (isSlidePaused || isActiveProductVideo) return;
     const timer = setInterval(() => {
       setActiveImageIndex((prev) => (prev + 1) % PRODUCT_IMAGES.length);
     }, 4000);
     return () => clearInterval(timer);
-  }, [isSlidePaused]);
+  }, [isSlidePaused, isActiveProductVideo]);
+
+  // Play/pause product video based on active slide
+  useEffect(() => {
+    const videoEl = productVideoRef.current;
+    if (!videoEl) return;
+    if (isActiveProductVideo) {
+      videoEl.play().catch(() => {});
+    } else {
+      videoEl.pause();
+    }
+  }, [isActiveProductVideo]);
 
   const handlePrevSlide = () => {
     setActiveImageIndex((prev) => (prev - 1 + PRODUCT_IMAGES.length) % PRODUCT_IMAGES.length);
@@ -212,7 +238,7 @@ export default function HomePage() {
         quantity: 1,
         unitPricePaise: PRODUCT_PRICE_PAISE,
         compareAtPricePaise: COMPARE_PRICE_PAISE,
-        imageUrl: PRODUCT_IMAGES[0].src,
+        imageUrl: PRODUCT_IMAGES.find((m) => m.type !== 'video')?.src || '/product/sunscreen-bottle-offer.jpg',
         slug: 'tinted-sunscreen-spf50',
       });
 
@@ -237,8 +263,8 @@ export default function HomePage() {
         onMouseLeave={() => setIsHeroSlidePaused(false)}
       >
         <div
-          className="relative w-full aspect-[1024/384] max-h-[640px] select-none group shadow-inner overflow-hidden"
-          style={{ aspectRatio: '1024 / 384' }}
+          className="relative w-full aspect-[1024/381] max-h-[640px] select-none group shadow-inner overflow-hidden"
+          style={{ aspectRatio: '1024 / 381' }}
         >
           {/* Sliding Track */}
           <div
@@ -372,7 +398,7 @@ export default function HomePage() {
                 onMouseEnter={() => setIsSlidePaused(true)}
                 onMouseLeave={() => setIsSlidePaused(false)}
               >
-                {/* Sliding Image Track */}
+                {/* Sliding Media Track */}
                 <div
                   className="flex h-full w-full transition-transform duration-500 ease-out"
                   style={{ transform: `translateX(-${activeImageIndex * 100}%)` }}
@@ -382,13 +408,29 @@ export default function HomePage() {
                       key={img.src}
                       className="relative min-w-full h-full flex items-center justify-center bg-white"
                     >
-                      <Image
-                        src={img.src}
-                        alt={img.alt}
-                        fill
-                        priority={idx === 0}
-                        className="object-contain w-full h-full"
-                      />
+                      {img.type === 'video' ? (
+                        <video
+                          ref={productVideoRef}
+                          src={img.src}
+                          poster={img.poster}
+                          autoPlay
+                          controls
+                          playsInline
+                          muted
+                          loop
+                          preload="auto"
+                          aria-label={img.alt}
+                          className="w-full h-full object-contain bg-black"
+                        />
+                      ) : (
+                        <Image
+                          src={img.src}
+                          alt={img.alt}
+                          fill
+                          priority={idx === 0}
+                          className="object-contain w-full h-full"
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -412,25 +454,27 @@ export default function HomePage() {
                   <ChevronRight className="w-5 h-5" />
                 </button>
 
-                {/* Slide Indicator Dots */}
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-full z-10">
-                  {PRODUCT_IMAGES.map((_, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setActiveImageIndex(idx)}
-                      className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                        activeImageIndex === idx
-                          ? 'w-6 bg-[#B83B63]'
-                          : 'w-2 bg-white/70 hover:bg-white'
-                      }`}
-                      aria-label={`Go to slide ${idx + 1}`}
-                    />
-                  ))}
-                </div>
+                {/* Slide Indicator Dots (hidden on video slide so native video controls stay unobstructed) */}
+                {!isActiveProductVideo && (
+                  <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-full z-10">
+                    {PRODUCT_IMAGES.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setActiveImageIndex(idx)}
+                        className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                          activeImageIndex === idx
+                            ? 'w-6 bg-[#B83B63]'
+                            : 'w-2 bg-white/70 hover:bg-white'
+                        }`}
+                        aria-label={`Go to slide ${idx + 1}`}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {/* Synchronized 4 Thumbnails */}
+              {/* Synchronized Thumbnails (3 Images + 1 Video) */}
               <div className="grid grid-cols-4 gap-2.5 max-w-[460px] mx-auto px-1 sm:px-0">
                 {PRODUCT_IMAGES.map((img, idx) => (
                   <button
@@ -442,13 +486,35 @@ export default function HomePage() {
                         ? 'border-[#B83B63] ring-2 ring-[#B83B63]/25 scale-102 shadow-sm'
                         : 'border-[#E8E2E7] hover:border-[#B83B63]/50 opacity-75 hover:opacity-100'
                     }`}
+                    aria-label={`View ${img.title}`}
                   >
-                    <Image
-                      src={img.src}
-                      alt={img.alt}
-                      fill
-                      className="object-contain"
-                    />
+                    {img.type === 'video' ? (
+                      <div className="relative w-full h-full rounded-lg overflow-hidden bg-black">
+                        <video
+                          src={img.src}
+                          poster={img.poster}
+                          muted
+                          playsInline
+                          preload="metadata"
+                          className="w-full h-full object-cover opacity-80"
+                        />
+                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/25">
+                          <div className="w-7 h-7 rounded-full bg-[#B83B63] text-white flex items-center justify-center shadow-md">
+                            <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                          </div>
+                          <span className="mt-1 text-[9px] font-extrabold uppercase tracking-wider text-white bg-black/60 px-1.5 py-0.5 rounded">
+                            Video
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <Image
+                        src={img.src}
+                        alt={img.alt}
+                        fill
+                        className="object-contain"
+                      />
+                    )}
                   </button>
                 ))}
               </div>
@@ -691,7 +757,7 @@ export default function HomePage() {
                 <Image
                   src="/product/sunscreen-before-after.jpg"
                   alt="DIMSGLOW Sunscreen Before and After Results"
-                  width={702}
+                  width={783}
                   height={1024}
                   className="w-full h-auto block object-contain"
                   sizes="(max-width: 640px) 90vw, (max-width: 1024px) 420px, 460px"
@@ -762,8 +828,8 @@ export default function HomePage() {
               <div className="w-full relative shadow-2xl rounded-lg overflow-hidden border border-white/20 bg-black/40">
                 <Image
                   src="/product/sunscreen-magazine-model.jpg"
-                  alt="Beauty Today Magazine Feature - Your Daily Glow Essential"
-                  width={682}
+                  alt="DIMSGLOW Tinted Sunscreen - Your Daily Glow Essential"
+                  width={795}
                   height={1024}
                   priority
                   className="w-full h-auto block object-contain"
